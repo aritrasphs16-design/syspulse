@@ -49,7 +49,7 @@ export class RingBuffer {
 }
 
 /**
- * Multi-tier ring-buffer time-series store (inspired by c0m4r/kula):
+ * Multi-tier ring-buffer time-series store:
  *  - Tier 1 (`1s`): 300 raw 1-second samples (5 minutes)
  *  - Tier 2 (`1m`): 120 1-minute aggregated rollups (2 hours)
  *  - Tier 3 (`5m`): 288 5-minute aggregated rollups (24 hours)

@@ -5,7 +5,7 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-**SysPulse** is a lightweight, self-contained Linux server & hardware observability tool inspired by [`c0m4r/kula`](https://github.com/c0m4r/kula). Engineered with **zero external runtime dependencies** (`0` npm packages, `0` external databases, `0` frontend CDNs), it reads kernel telemetry directly from `/proc` and `/sys`, stores multi-resolution history in a bounded **tiered ring-buffer**, and exposes a real-time **Web Dashboard**, **Terminal UI (TUI)**, **Prometheus `/metrics`**, and **automated root-cause diagnostics**.
+**SysPulse** is a lightweight, self-contained Linux server & hardware observability tool. Engineered with **zero external runtime dependencies** (`0` npm packages, `0` external databases, `0` frontend CDNs), it reads kernel telemetry directly from `/proc` and `/sys`, stores multi-resolution history in a bounded **tiered ring-buffer**, and exposes a real-time **Web Dashboard**, **Terminal UI (TUI)**, **Prometheus `/metrics`**, and **automated root-cause diagnostics**.
 
 ---
 

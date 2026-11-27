@@ -1,7 +1,7 @@
 {
   "name": "syspulse",
   "version": "1.0.0",
-  "description": "Lightweight, zero-dependency Linux system & hardware monitor with tiered ring-buffer storage, Web UI, TUI, and Prometheus exporter (inspired by c0m4r/kula).",
+  "description": "Lightweight, zero-dependency Linux system & hardware monitor with tiered ring-buffer storage, Web UI, TUI, and Prometheus exporter.",
   "type": "module",
   "main": "src/cli.js",
   "bin": {
