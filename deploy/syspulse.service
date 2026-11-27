@@ -1,0 +1,17 @@
+[Unit]
+Description=SysPulse Lightweight Linux System & Hardware Monitor
+After=network.target
+
+[Service]
+Type=simple
+User=nobody
+Group=nogroup
+ExecStart=/usr/bin/node /opt/syspulse/src/cli.js serve --host 0.0.0.0 --port 8080 --data-dir /var/lib/syspulse
+Restart=on-failure
+RestartSec=5
+ReadOnlyPaths=/proc /sys
+StateDirectory=syspulse
+
+[Install]
+WantedBy=multi-user.target
+

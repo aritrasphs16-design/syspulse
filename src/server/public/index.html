@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SysPulse — Linux System &amp; Hardware Monitor</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --purple: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+      padding: 18px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--panel-border);
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--panel-border);
+      background: #161f30;
+      color: var(--accent);
+    }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.8rem; font-weight: 600; padding: 4px 10px;
+      border-radius: 999px; background: #13251e; color: var(--green);
+      border: 1px solid #1f4b3a;
+    }
+    .status-pill.warning { background: #292010; color: var(--amber); border-color: #5c4314; }
+    .status-pill.critical { background: #2c1317; color: var(--red); border-color: #632128; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+    .host-meta { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+
+    .grid-kpi {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-family: var(--mono); font-size: 1.65rem; font-weight: 700; margin-top: 4px; }
+    .kpi-sub { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tier-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    button.tier-btn, .action-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--panel-border);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button.tier-btn.active, .action-btn.active {
+      background: #162840;
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    .action-btn:hover { border-color: var(--accent); color: var(--text); }
+    .search-input {
+      background: #0e1420;
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      width: 190px;
+    }
+    .hw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; font-family: var(--mono); font-size: 0.76rem; }
+    .hw-item { background: #0e1420; border: 1px solid var(--panel-border); border-radius: 6px; padding: 8px 10px; }
+    .hw-key { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; }
+    .chart-wrap { position: relative; }
+    .tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(11, 15, 23, 0.94);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text);
+      display: none;
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    .grid-charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .chart-title { font-size: 0.88rem; font-weight: 600; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    canvas { width: 100%; height: 150px; display: block; }
+
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 12px;
+    }
+    @media (max-width: 900px) { .grid-bottom { grid-template-columns: 1fr; } }
+
+    .core-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .core-item { font-family: var(--mono); font-size: 0.75rem; }
+    .bar-bg { height: 7px; background: #1c2536; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+    .bar-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+
+    table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 0.78rem; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--panel-border); }
+    th { color: var(--muted); font-weight: 600; }
+
+    .alert-item {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--panel-border);
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+    }
+    .alert-item.warning { border-color: #5c4314; background: #1d170b; }
+    .alert-item.critical { border-color: #632128; background: #231014; }
+    .alert-hint { color: var(--muted); font-size: 0.75rem; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>SysPulse</h1>
+      <span class="badge" id="source-badge">connecting...</span>
+      <span class="status-pill" id="health-pill"><span class="dot"></span><span id="health-text">healthy</span></span>
+    </div>
+    <div class="host-meta" id="host-meta">Loading host metadata...</div>
+  </header>
+
+  <section class="grid-kpi">
+    <div class="card">
+      <div class="kpi-label">CPU Usage</div>
+      <div class="kpi-value" id="kpi-cpu">--%</div>
+      <div class="kpi-sub" id="kpi-cpu-sub">user --% · sys --% · iowait --%</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Memory</div>
+      <div class="kpi-value" id="kpi-mem">--%</div>
+      <div class="kpi-sub" id="kpi-mem-sub">-- / -- GB</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Load Average</div>
+      <div class="kpi-value" id="kpi-load">--</div>
+      <div class="kpi-sub" id="kpi-load-sub">5m -- · 15m --</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Disk I/O</div>
+      <div class="kpi-value" id="kpi-disk">-- MB/s</div>
+      <div class="kpi-sub" id="kpi-disk-sub">R -- · W -- · -- IOPS</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Network</div>
+      <div class="kpi-value" id="kpi-net">-- Mbps</div>
+      <div class="kpi-sub" id="kpi-net-sub">RX -- · TX -- Mbps</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Thermal</div>
+      <div class="kpi-value" id="kpi-temp">--°C</div>
+      <div class="kpi-sub" id="kpi-temp-sub">Context switches: --/s</div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <div class="tier-group">
+      <button class="tier-btn active" data-tier="1s">1s (5m)</button>
+      <button class="tier-btn" data-tier="1m">1m (2h)</button>
+      <button class="tier-btn" data-tier="5m">5m (24h)</button>
+      <button class="action-btn" id="btn-pause">Pause Stream</button>
+      <button class="action-btn" id="btn-csv">Export CSV</button>
+      <a class="action-btn" href="/api/bundle">Download Bundle</a>
+    </div>
+    <div class="host-meta" id="ring-stats">Ring buffer: --</div>
+  </div>
+
+  <section class="grid-charts">
+    <div class="card chart-wrap">
+      <div class="chart-title"><span>CPU &amp; Memory (%)</span><span class="host-meta">cyan: CPU · purple: Mem</span></div>
+      <canvas id="chart-cpu-mem" width="600" height="150"></canvas>
+      <div class="tooltip" id="tip-cpu-mem"></div>
+    </div>
+    <div class="card chart-wrap">
+      <div class="chart-title"><span>Disk (MB/s) &amp; Network (Mbps)</span><span class="host-meta">green: Disk · amber: Net</span></div>
+      <canvas id="chart-io" width="600" height="150"></canvas>
+      <div class="tooltip" id="tip-io"></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom: 16px;">
+    <div class="chart-title"><span>Hardware &amp; BIOS Inventory</span><span class="host-meta" id="hw-source">loading...</span></div>
+    <div class="hw-grid" id="hw-grid"></div>
+  </section>
+
+  <section class="grid-bottom">
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <div class="card">
+        <div class="chart-title"><span>Per-Core Utilization</span></div>
+        <div class="core-list" id="core-list"></div>
+      </div>
+      <div class="card">
+        <div class="chart-title"><span>Diagnostic Alerts</span></div>
+        <div id="alerts-box"><div class="host-meta">No active alerts.</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chart-title">
+        <span>Top Processes (by RSS)</span>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <input class="search-input" id="proc-filter" type="text" placeholder="Filter PID or name..." />
+          <a href="/metrics" target="_blank" style="color:var(--accent);font-size:0.75rem;text-decoration:none;">/metrics</a>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>PID</th><th>Name</th><th>State</th><th>Threads</th><th>RSS</th><th>Command</th></tr>
+        </thead>
+        <tbody id="proc-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    let activeTier = '1s';
+    let historyPoints = [];
+    let isPaused = false;
+    let lastProcesses = [];
+    let procQuery = '';
+
+    const fmtBytes = (b) => {
+      if (!b) return '0 MB';
+      const gb = b / (1024 ** 3);
+      return gb >= 1 ? `${gb.toFixed(1)} GB` : `${(b / (1024 ** 2)).toFixed(0)} MB`;
+    };
+
+    function drawLineChart(canvasId, seriesList, fixedMax = null) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#1f2937';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        const y = (h / 4) * i;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      if (historyPoints.length < 2) return;
+
+      let maxVal = fixedMax ?? 10;
+      if (!fixedMax) {
+        for (const s of seriesList) {
+          for (const p of historyPoints) {
+            const v = s.accessor(p) ?? 0;
+            if (v > maxVal) maxVal = v * 1.15;
+          }
+        }
+      }
+
+      for (const s of seriesList) {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        historyPoints.forEach((p, idx) => {
+          const x = (idx / Math.max(1, historyPoints.length - 1)) * w;
+          const val = Math.min(maxVal, Math.max(0, s.accessor(p) ?? 0));
+          const y = h - (val / maxVal) * (h - 10) - 5;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+
+    function renderSnapshot(sample, alerts, tiers) {
+      if (!sample) return;
+      document.getElementById('source-badge').textContent = sample.source;
+      document.getElementById('kpi-cpu').textContent = `${sample.cpu.total.toFixed(1)}%`;
+      document.getElementById('kpi-cpu-sub').textContent = `user ${sample.cpu.user}% · sys ${sample.cpu.system}% · iowait ${sample.cpu.iowait}%`;
+
+      document.getElementById('kpi-mem').textContent = `${sample.mem.usedPercent.toFixed(1)}%`;
+      document.getElementById('kpi-mem-sub').textContent = `${fmtBytes(sample.mem.used)} / ${fmtBytes(sample.mem.total)}`;
+
+      document.getElementById('kpi-load').textContent = sample.load.load1.toFixed(2);
+      document.getElementById('kpi-load-sub').textContent = `5m ${sample.load.load5.toFixed(2)} · 15m ${sample.load.load15.toFixed(2)}`;
+
+      const totalDisk = (sample.disk.readMBs + sample.disk.writeMBs).toFixed(2);
+      document.getElementById('kpi-disk').textContent = `${totalDisk} MB/s`;
+      document.getElementById('kpi-disk-sub').textContent = `R ${sample.disk.readMBs} · W ${sample.disk.writeMBs} · ${sample.disk.iops} IOPS`;
+
+      const totalNet = (sample.net.rxMbps + sample.net.txMbps).toFixed(2);
+      document.getElementById('kpi-net').textContent = `${totalNet} Mbps`;
+      document.getElementById('kpi-net-sub').textContent = `RX ${sample.net.rxMbps} · TX ${sample.net.txMbps} Mbps`;
+
+      document.getElementById('kpi-temp').textContent = sample.maxTempC !== null ? `${sample.maxTempC}°C` : 'N/A';
+      document.getElementById('kpi-temp-sub').textContent = `Context switches: ${sample.ctxtPerSec}/s`;
+
+      // Health pill
+      const pill = document.getElementById('health-pill');
+      pill.className = `status-pill ${alerts.status === 'healthy' ? '' : alerts.status}`;
+      document.getElementById('health-text').textContent = alerts.status;
+
+      // Cores
+      const coreList = document.getElementById('core-list');
+      coreList.innerHTML = sample.cores.slice(0, 16).map((c) => `
+        <div class="core-item">
+          <div>CPU${c.id}: ${c.total.toFixed(0)}%</div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${c.total}%"></div></div>
+        </div>
+      `).join('');
+
+      // Alerts
+      const alertsBox = document.getElementById('alerts-box');
+      if (!alerts.active.length) {
+        alertsBox.innerHTML = '<div class="host-meta">All subsystems within normal thresholds.</div>';
+      } else {
+        alertsBox.innerHTML = alerts.active.map((a) => `
+          <div class="alert-item ${a.severity}">
+            <strong>[${a.severity.toUpperCase()}]</strong> ${a.message}
+            <div class="alert-hint">${a.hint}</div>
+          </div>
+        `).join('');
+      }
+
+      // Processes
+      lastProcesses = sample.processes || [];
+      renderProcesses();
+
+      if (tiers) {
+        document.getElementById('ring-stats').textContent =
+          `Ring Buffer — 1s: ${tiers['1s'].count}/${tiers['1s'].capacity} · 1m: ${tiers['1m'].count}/${tiers['1m'].capacity} · 5m: ${tiers['5m'].count}/${tiers['5m'].capacity}`;
+      }
+    }
+
+    function renderProcesses() {
+      const q = procQuery.toLowerCase();
+      const filtered = lastProcesses.filter((p) =>
+        !q || p.name.toLowerCase().includes(q) || String(p.pid).includes(q) || p.command.toLowerCase().includes(q)
+      );
+      document.getElementById('proc-body').innerHTML = filtered.slice(0, 12).map((p) => `
+        <tr>
+          <td>${p.pid}</td>
+          <td>${p.name}</td>
+          <td>${p.state}</td>
+          <td>${p.threads}</td>
+          <td>${fmtBytes(p.rssBytes)}</td>
+          <td style="color:var(--muted);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.command}</td>
+        </tr>
+      `).join('');
+    }
+
+    function bindChartTooltip(canvasId, tipId, formatter) {
+      const canvas = document.getElementById(canvasId);
+      const tip = document.getElementById(tipId);
+      canvas.addEventListener('mousemove', (e) => {
+        if (historyPoints.length < 2) return;
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        const idx = Math.round(ratio * (historyPoints.length - 1));
+        const p = historyPoints[idx];
+        if (!p) return;
+        tip.style.display = 'block';
+        tip.style.left = `${Math.min(rect.width - 170, Math.max(8, e.clientX - rect.left + 10))}px`;
+        tip.style.top = '36px';
+        tip.textContent = `${new Date(p.ts).toLocaleTimeString()} · ${formatter(p)}`;
+      });
+      canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    }
+
+    function renderCharts() {
+      drawLineChart('chart-cpu-mem', [
+        { color: '#38bdf8', accessor: (p) => p.cpu },
+        { color: '#a78bfa', accessor: (p) => p.memPct },
+      ], 100);
+
+      drawLineChart('chart-io', [
+        { color: '#34d399', accessor: (p) => (p.diskReadMBs ?? 0) + (p.diskWriteMBs ?? 0) },
+        { color: '#fbbf24', accessor: (p) => (p.netRxMbps ?? 0) + (p.netTxMbps ?? 0) },
+      ]);
+    }
+
+    async function loadHistory(tier) {
+      const res = await fetch(`/api/history?tier=${tier}`);
+      const data = await res.json();
+      historyPoints = data.points || [];
+      renderCharts();
+    }
+
+    async function loadHardware() {
+      const hw = await fetch('/api/hardware').then((r) => r.json());
+      document.getElementById('hw-source').textContent = hw.source;
+      const cards = [
+        { k: 'System / Vendor', v: `${hw.dmi?.vendor || 'Unknown'} · ${hw.dmi?.product || ''}` },
+        { k: 'BIOS', v: hw.dmi?.biosVersion ? `${hw.dmi.biosVersion} (${hw.dmi.biosDate || ''})` : 'N/A' },
+        { k: 'Processor', v: `${hw.cpu?.model || 'Unknown'} (${hw.cpu?.physicalCores || '?'} cores)` },
+        { k: 'Virtualization / Cache', v: `${hw.cpu?.virtualization || 'None'} · ${hw.cpu?.cacheSize || 'N/A'}` },
+        { k: 'Storage', v: (hw.storage || []).map((d) => `${d.name} (${d.media}, ${d.sizeGB}GB)`).join(', ') || 'N/A' },
+        { k: 'Network Links', v: (hw.network || []).map((n) => `${n.name} (${n.operstate}${n.speedMbps ? `, ${n.speedMbps}Mbps` : ''})`).join(', ') || 'N/A' },
+      ];
+      document.getElementById('hw-grid').innerHTML = cards.map((c) => `
+        <div class="hw-item"><div class="hw-key">${c.k}</div><div>${c.v}</div></div>
+      `).join('');
+    }
+
+    document.getElementById('proc-filter').addEventListener('input', (e) => {
+      procQuery = e.target.value;
+      renderProcesses();
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', (e) => {
+      isPaused = !isPaused;
+      e.target.textContent = isPaused ? 'Resume Stream' : 'Pause Stream';
+      e.target.classList.toggle('active', isPaused);
+    });
+
+    document.getElementById('btn-csv').addEventListener('click', () => {
+      if (!historyPoints.length) return;
+      const headers = ['ts', 'cpu', 'memPct', 'load1', 'diskReadMBs', 'diskWriteMBs', 'netRxMbps', 'netTxMbps', 'maxTempC'];
+      const rows = [headers.join(','), ...historyPoints.map((p) => headers.map((h) => p[h] ?? '').join(','))];
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `syspulse-${activeTier}-${Date.now()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.querySelectorAll('.tier-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tier-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeTier = btn.dataset.tier;
+        loadHistory(activeTier);
+      });
+    });
+
+    async function init() {
+      const snapRes = await fetch('/api/snapshot');
+      const snap = await snapRes.json();
+      document.getElementById('host-meta').textContent =
+        `${snap.host.hostname} · ${snap.host.platform}/${snap.host.arch} · ${snap.host.cpuCores} cores`;
+      renderSnapshot(snap.sample, snap.alerts, snap.tiers);
+      await Promise.all([loadHistory(activeTier), loadHardware()]);
+
+      bindChartTooltip('chart-cpu-mem', 'tip-cpu-mem', (p) => `CPU ${p.cpu}% · Mem ${p.memPct}%`);
+      bindChartTooltip('chart-io', 'tip-io', (p) => `Disk ${((p.diskReadMBs ?? 0) + (p.diskWriteMBs ?? 0)).toFixed(2)} MB/s · Net ${((p.netRxMbps ?? 0) + (p.netTxMbps ?? 0)).toFixed(2)} Mbps`);
+
+      const es = new EventSource('/api/stream');
+      es.addEventListener('metrics', (ev) => {
+        if (isPaused) return;
+        const msg = JSON.parse(ev.data);
+        renderSnapshot(msg.sample, msg.alerts, msg.tiers);
+        if (activeTier === '1s') {
+          historyPoints.push({
+            ts: msg.sample.timestamp,
+            cpu: msg.sample.cpu.total,
+            memPct: msg.sample.mem.usedPercent,
+            diskReadMBs: msg.sample.disk.readMBs,
+            diskWriteMBs: msg.sample.disk.writeMBs,
+            netRxMbps: msg.sample.net.rxMbps,
+            netTxMbps: msg.sample.net.txMbps,
+          });
+          if (historyPoints.length > 300) historyPoints.shift();
+          renderCharts();
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
+

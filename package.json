@@ -1,0 +1,35 @@
+{
+  "name": "syspulse",
+  "version": "1.0.0",
+  "description": "Lightweight, zero-dependency Linux system & hardware monitor with tiered ring-buffer storage, Web UI, TUI, and Prometheus exporter (inspired by c0m4r/kula).",
+  "type": "module",
+  "main": "src/cli.js",
+  "bin": {
+    "syspulse": "./src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js serve",
+    "serve:sim": "node src/cli.js serve --sim --port 8080",
+    "tui": "node src/cli.js tui",
+    "tui:sim": "node src/cli.js tui --sim",
+    "doctor": "node src/cli.js doctor",
+    "bundle": "node src/cli.js bundle",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "linux",
+    "monitoring",
+    "procfs",
+    "sysfs",
+    "ring-buffer",
+    "observability",
+    "tui",
+    "prometheus",
+    "zero-dependency"
+  ],
+  "license": "MIT"
+}
+
